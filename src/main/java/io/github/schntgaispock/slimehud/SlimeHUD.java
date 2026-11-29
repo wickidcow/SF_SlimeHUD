@@ -57,6 +57,7 @@ public final class SlimeHUD extends JavaPlugin {
         PlaceholderManager.setup();
 
         getLogger().info("SF_SlimeHUD " + getPluginVersion() + " enabled with Slimefun Legacy and vanilla block HUD support.");
+        getLogger().info("✦ 👁 SlimeHUD loaded ✦ | Original SlimeHUD by SchnTgaiSpock | Maintained by wickidcow");
         getLogger().info("Paper/Purpur/Leaf/Folia compatibility target: Minecraft 1.21.11+.");
     }
 
