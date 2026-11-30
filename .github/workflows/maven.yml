@@ -55,21 +55,21 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
           cache: maven
-      - name: Install checksum-verified Apache Maven 3.10.0
+      - name: Install checksum-verified Apache Maven 3.10.2
         run: bash scripts/install_maven_3_10.sh
 
       - name: Build against ${{ matrix.paper }}
         run: mvn -B -ntp -Dpaper.version="${{ matrix.paper }}" clean package
 
       - name: Verify drop-in filename
-        run: test -s target/SF_SlimeHUD2.0.7.jar
+        run: test -s target/SF_SlimeHUD2.0.8.jar
 
       - name: Upload raw JAR
         if: matrix.artifact && !(github.event_name == 'workflow_dispatch' && inputs.publish)
         uses: actions/upload-artifact@v7
         with:
-          name: SF_SlimeHUD2.0.7.jar
-          path: target/SF_SlimeHUD2.0.7.jar
+          name: SF_SlimeHUD2.0.8.jar
+          path: target/SF_SlimeHUD2.0.8.jar
           archive: false
           if-no-files-found: error
 
@@ -94,8 +94,9 @@ jobs:
       - name: Download the exact runtime-tested JAR
         uses: actions/download-artifact@v8
         with:
-          name: SF_SlimeHUD2.0.7.jar
+          name: SF_SlimeHUD2.0.8.jar
           path: build/verified-release
+          skip-decompress: true
 
       - name: Require current master and a new immutable version
         env:
@@ -108,7 +109,7 @@ jobs:
           python3 - <<'PY'
           import json, os, urllib.error, urllib.request
           base = 'https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY']
-          for path in ('/git/ref/tags/v2.0.7', '/releases/tags/v2.0.7'):
+          for path in ('/git/ref/tags/v2.0.8', '/releases/tags/v2.0.8'):
               request = urllib.request.Request(base + path, headers={
                   'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
                   'Accept': 'application/vnd.github+json', 'User-Agent': 'SF_SlimeHUD-release'})
@@ -128,11 +129,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          JAR="$(find build/verified-release -name 'SF_SlimeHUD2.0.7.jar' -print -quit)"
+          JAR="$(find build/verified-release -name 'SF_SlimeHUD2.0.8.jar' -print -quit)"
           test -n "$JAR"
           test -s "$JAR"
           # Creating the ref fails if another publisher created the tag after preflight.
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
-            -f ref='refs/tags/v2.0.7' -f sha="$GITHUB_SHA" >/dev/null
-          gh release create 'v2.0.7' "$JAR" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title 'SF_SlimeHUD 2.0.7' --notes-file docs/releases/2.0.7.md
+            -f ref='refs/tags/v2.0.8' -f sha="$GITHUB_SHA" >/dev/null
+          gh release create 'v2.0.8' "$JAR" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title 'SF_SlimeHUD 2.0.8' --notes-file docs/releases/2.0.8.md
