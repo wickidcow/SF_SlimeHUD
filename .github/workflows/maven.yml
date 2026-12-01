@@ -65,7 +65,9 @@ jobs:
         run: test -s target/SF_SlimeHUD2.0.8.jar
 
       - name: Upload raw JAR
-        if: matrix.artifact && !(github.event_name == 'workflow_dispatch' && inputs.publish)
+        if: >-
+          matrix.artifact && !(github.event_name == 'workflow_dispatch' && inputs.publish) &&
+          !(github.event_name == 'push' && github.ref == 'refs/heads/master' && contains(github.event.head_commit.message, '[release-slimehud-2.0.8]'))
         uses: actions/upload-artifact@v7
         with:
           name: SF_SlimeHUD2.0.8.jar
@@ -74,13 +76,17 @@ jobs:
           if-no-files-found: error
 
   release-runtime-gates:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/master'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/master') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/master' && contains(github.event.head_commit.message, '[release-slimehud-2.0.8]'))
     uses: ./.github/workflows/runtime-compatibility.yml
 
   publish:
     name: Publish a new verified version
     needs: [build, release-runtime-gates]
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/master'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/master') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/master' && contains(github.event.head_commit.message, '[release-slimehud-2.0.8]'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -106,6 +112,12 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$GITHUB_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            test "$GITHUB_REF" = refs/heads/master
+            git log -1 --format=%B | grep -Fq '[release-slimehud-2.0.8]'
+          else
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          fi
           python3 - <<'PY'
           import json, os, urllib.error, urllib.request
           base = 'https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY']
@@ -132,8 +144,14 @@ jobs:
           JAR="$(find build/verified-release -name 'SF_SlimeHUD2.0.8.jar' -print -quit)"
           test -n "$JAR"
           test -s "$JAR"
+          unzip -tqq "$JAR"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$GITHUB_SHA"
           # Creating the ref fails if another publisher created the tag after preflight.
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
             -f ref='refs/tags/v2.0.8' -f sha="$GITHUB_SHA" >/dev/null
           gh release create 'v2.0.8' "$JAR" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title 'SF_SlimeHUD 2.0.8' --notes-file docs/releases/2.0.8.md
+          mkdir -p verified-release
+          gh release download v2.0.8 --repo "$GITHUB_REPOSITORY" --pattern SF_SlimeHUD2.0.8.jar --dir verified-release
+          cmp "$JAR" verified-release/SF_SlimeHUD2.0.8.jar
